@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Request, NotFoundException, BadRequestException } from '@nestjs/common';
 import { BoardService } from './board.service';
 import { CreateBoardDto } from './dto/create-board.dto';
 import { UpdateBoardDto } from './dto/update-board.dto';
@@ -25,7 +25,7 @@ export class BoardController {
   async getBoard(@Param('id') id: string): Promise<BoardResponseDto> {
     const board = await this.boardService.findOne(id);
     if (!board) {
-      throw new Error('게시글을 찾을 수 없습니다.');
+      throw new NotFoundException('게시글을 찾을 수 없습니다.');
     }
     return board;
   }
@@ -54,14 +54,9 @@ export class BoardController {
   ): Promise<BoardResponseDto> {
     const { password, ...updateData } = updateBoardDto;
     if (!password) {
-      throw new Error('비밀번호는 필수입니다.');
+      throw new BadRequestException('비밀번호는 필수입니다.');
     }
-    const updatedBoard = await this.boardService.updateBoard(id, updateData, userId, password);
-    if (!updatedBoard) {
-      throw new Error('게시글을 찾을 수 없습니다.');
-    }
-    
-    return updatedBoard;
+    return this.boardService.updateBoard(id, updateData, userId, password);
   }
 
   /**
@@ -75,7 +70,7 @@ export class BoardController {
     @User('_id') userId: string
   ) {
     if (!body.password) {
-      throw new Error('비밀번호는 필수입니다.');
+      throw new BadRequestException('비밀번호는 필수입니다.');
     }
     await this.boardService.deleteBoard(id, userId, body.password);
     

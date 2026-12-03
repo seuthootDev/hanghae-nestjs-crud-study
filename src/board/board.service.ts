@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { ObjectId } from 'mongodb';
 import { CreateBoardDto } from './dto/create-board.dto';
 import { UpdateBoardDto } from './dto/update-board.dto';
 import { BoardResponseDto } from './dto/board-response.dto';
@@ -22,6 +23,7 @@ export class BoardService {
    * 특정 게시글 조회
    */
   async findOne(id: string): Promise<BoardResponseDto | null> {
+    this.validateBoardId(id);
     const board = await this.boardRepository.findOne(id);
     return board ? await this.toResponseDto(board) : null;
   }
@@ -37,7 +39,8 @@ export class BoardService {
   /**
    * 게시글 수정 (JWT 인증 + 비밀번호 확인)
    */
-  async updateBoard(id: string, updateBoardDto: UpdateBoardDto, userId: string, password: string): Promise<BoardResponseDto | null> {
+  async updateBoard(id: string, updateBoardDto: UpdateBoardDto, userId: string, password: string): Promise<BoardResponseDto> {
+    this.validateBoardId(id);
     const board = await this.boardRepository.findOne(id);
     
     if (!board) {
@@ -56,13 +59,17 @@ export class BoardService {
     }
 
     const updatedBoard = await this.boardRepository.updateBoard(id, updateBoardDto);
-    return updatedBoard ? await this.toResponseDto(updatedBoard) : null;
+    if (!updatedBoard) {
+      throw new NotFoundException('게시글을 찾을 수 없습니다.');
+    }
+    return await this.toResponseDto(updatedBoard);
   }
 
   /**
    * 게시글 삭제 (JWT 인증 + 비밀번호 확인)
    */
   async deleteBoard(id: string, userId: string, password: string) {
+    this.validateBoardId(id);
     const board = await this.boardRepository.findOne(id);
     
     if (!board) {
@@ -81,6 +88,16 @@ export class BoardService {
     }
 
     return this.boardRepository.deleteBoard(id);
+  }
+
+  /**
+   * 게시글 ID(ObjectId) 형식 검사
+   * 형식이 잘못된 ID로 new ObjectId()를 호출하면 BSONError가 발생해 500이 되므로 미리 400으로 처리
+   */
+  private validateBoardId(id: string): void {
+    if (!ObjectId.isValid(id)) {
+      throw new BadRequestException('올바르지 않은 게시글 ID 형식입니다.');
+    }
   }
 
   /**
